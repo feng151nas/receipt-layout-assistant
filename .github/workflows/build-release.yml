@@ -1,0 +1,61 @@
+name: build-and-release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  PYTHONIOENCODING: utf-8
+  QT_QPA_PLATFORM: offscreen
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 还原源码文件（首次运行）
+        run: python scripts/restore.py
+
+      - name: 安装依赖
+        run: python -m pip install -r 源代码/requirements.txt
+
+      - name: 运行单元测试
+        run: python -m unittest discover -s 源代码/tests -v
+
+      - name: 打包单文件 EXE
+        run: pwsh -NoProfile -File 源代码/build_exe.ps1
+
+      - name: EXE 自检
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "selftest"
+          $p = Start-Process -FilePath ".\C版_报销单排版助手.exe" -ArgumentList @("--self-test", "`"$out`"") -Wait -PassThru
+          $report = Join-Path $out "自检结果.txt"
+          if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Encoding UTF8 }
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: 发布 Release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/release.py
+
+      - name: 记录构建失败
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          gh issue create --title "构建日志：v1.2.0 发布失败" --body "工作流运行失败，请查看日志：$url"
