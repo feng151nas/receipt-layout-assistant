@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# PyInstaller build outputs
+源代码/build/
+C版_报销单排版助手.exe
+*.spec
+
+# Local payload cache
+_payload/
