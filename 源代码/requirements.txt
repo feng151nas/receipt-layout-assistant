@@ -1,0 +1,7 @@
+# 运行依赖（Python 3.12）
+PySide6-Essentials==6.12.1
+PyMuPDF==2.1
+Pillow==13.0.0
+
+# 仅打包 EXE 时需要
+pyinstaller==6.22.3
